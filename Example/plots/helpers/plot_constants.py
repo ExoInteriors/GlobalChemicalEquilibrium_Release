@@ -42,12 +42,14 @@ def format_species_label(species_name):
                 species_name = species_name[:-len(suffix)]
                 stripped = True
                 break
+    # FeO15 is stored without the decimal point; restore it before subscripting.
+    species_name = species_name.replace("O15", "O1.5")
     # Convert numbers to LaTeX subscripts: digit(s) -> $_{\d+}$ or $_\d$
-    # Use $_{...}$ for multi-digit, $_x$ for single digit
+    # Use $_{...}$ for multi-character, $_x$ for single digit
     def replace_num(match):
         num = match.group(0)
         return f"$_{{{num}}}$" if len(num) > 1 else f"$_{num}$"
-    return re.sub(r'\d+', replace_num, species_name)
+    return re.sub(r'\d+(?:\.\d+)?', replace_num, species_name)
 
 
 # ---------------------------------------------------------------------------

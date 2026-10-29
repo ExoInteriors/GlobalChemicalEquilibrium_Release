@@ -54,6 +54,22 @@ run_gce(
 )
 ```
 
+## Sulfur Partitioning Uncertainty vs Accreted Water
+
+[`run_sulfur_sigma_water.py`](run_sulfur_sigma_water.py) runs the baseline and
+±1σ/±2σ shifts of the metal-silicate sulfur partitioning fit over a grid of
+accreted water (default 0–30 wt% in 5 wt% steps), one scenario after another.
+[`plots/sulfur_water_figs.py`](plots/sulfur_water_figs.py) then makes the
+atmosphere / sulfur-in-atmosphere / sulfur-phase figure with σ bands and the
+silicate / metal composition figure. Runs for the same scenario in one date
+folder are merged, so extra water points can be added with a second prefix:
+
+```bash
+PYTHONPATH=. python3 Example/run_sulfur_sigma_water.py
+PYTHONPATH=. python3 Example/run_sulfur_sigma_water.py --water 0.125 --prefix water12p5
+PYTHONPATH=. python3 -m Example.plots.sulfur_water_figs results/<date>
+```
+
 ## Version Selection
 
 `version` must match an existing solver directory. The pipeline checks that
