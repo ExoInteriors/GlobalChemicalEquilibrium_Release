@@ -3,9 +3,6 @@
 This directory contains the standard full-melt GCE entry point. Use it for
 regular atmosphere-magma ocean-metal equilibrium runs.
 
-For the staged partial-melt workflow, use
-[`run_partial_melt/README.md`](run_partial_melt/README.md).
-
 ## Python Environment
 
 From the repository root (`GlobalChemicalEquilibrium/`), install dependencies:
