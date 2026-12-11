@@ -106,7 +106,7 @@ infers axes from the `GCEParams` fields that have multiple values. Use this only
 when you need to override the automatic choice.
 
 Known axis keys include `HHe`, `Water`, `P_AMOI`, `P_SME`, `T_AMOI`, `T_SME`,
-`Planetmass`, `O`, `f_melt`, `delta_IW`, and `Matm_Mplanet`.
+`Planetmass`, `O`, `delta_IW`, and `Matm_Mplanet`.
 
 ## Science Parameters
 

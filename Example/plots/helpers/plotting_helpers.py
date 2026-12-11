@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from . import plot_constants
-from .plot_constants import GAS_COLUMNS, GCE_FILENAME, METAL_COLUMNS, PARTIAL_MELT_GCE_LABEL, PARTIAL_MELT_GCE_XPOS, PARTIAL_MELT_PERCENT_TICKS, PARTIAL_MELT_XLIM, PLOT_CHI2_MAX, SILICATE_COLUMNS
+from .plot_constants import GAS_COLUMNS, METAL_COLUMNS, PERCENT_TICKS, PLOT_CHI2_MAX, SILICATE_COLUMNS
 from tools.paths import repo_root
 
 
@@ -118,10 +118,11 @@ def mass_arrays(df_source: pd.DataFrame, mu: dict):
 
 def axis_dataframe(df_source: pd.DataFrame, axis_key: str) -> pd.DataFrame:
     """Return a filtered dataframe for axis plotting when needed."""
-    if axis_key == "f_melt" and "f_melt" in df_source.columns:
-        f_melt = pd.to_numeric(df_source["f_melt"], errors="coerce").to_numpy(dtype=float)
-        mask = ~(np.isfinite(f_melt) & np.isclose(f_melt, 0.0, atol=1e-12, rtol=0.0))
-        return df_source.loc[mask].reset_index(drop=True)
+    row_filter = AXIS_DEFINITIONS.get(axis_key, {}).get("row_filter")
+    if row_filter is not None:
+        mask = row_filter(df_source)
+        if mask is not None:
+            return df_source.loc[mask].reset_index(drop=True)
     if (
         axis_key in ("T_AMOI", "T_SME")
         and "T_AMOI" in df_source.columns
@@ -180,9 +181,6 @@ AXIS_DEFINITIONS = {
         "multiplier": 1.0,
         "default": "zeros",
     },
-    "f_melt": {
-        "label": r"Computed solid fraction (\%)",
-    },
     "delta_IW": {
         "label": r"$\Delta$IW (log $f_{\mathrm{O}_2}$ model $-$ log $f_{\mathrm{O}_2,\mathrm{IW}}$)",
     },
@@ -204,12 +202,24 @@ AXIS_ALIASES = {
     "P_SME_array": "P_SME",
     "tarOarray": "O",
     "Planetmassarray": "Planetmass",
-    "f_melt_array": "f_melt",
     "T_AMOI_array": "T_AMOI",
     "T_SME_array": "T_SME",
 }
 
 axis_keys = tuple(AXIS_DEFINITIONS.keys())
+
+
+def register_axis(axis_key, config, aliases=()):
+    """Add a plot axis defined outside this module.
+
+    Besides the usual ``label``/``column`` keys, ``config`` may set:
+    ``series`` (callable df -> x values), ``row_filter`` (callable df -> boolean
+    mask or None), ``plot_subdir`` (folder under ``plots/``; "" for ``plots/``
+    itself), and ``layout_rect`` (``tight_layout`` rect for axis figures).
+    """
+    AXIS_DEFINITIONS[axis_key] = dict(config)
+    for alias in aliases:
+        AXIS_ALIASES[alias] = axis_key
 
 
 def axis_series(df, axis_key):
@@ -220,10 +230,8 @@ def axis_series(df, axis_key):
         print(f"Warning: unknown axis key '{axis_key}', falling back to row index")
         return np.arange(len(df)) if df is not None else np.array([])
 
-    if axis_key == "f_melt":
-        from .science_postprocessing import get_f_solid_series
-
-        return get_f_solid_series(df)
+    if config.get("series") is not None:
+        return config["series"](df)
     if axis_key == "delta_IW":
         from .science_postprocessing import get_delta_iw_series
 
@@ -274,9 +282,8 @@ def resolve_bottom_axis(df, axis_key: str):
 
 def axis_plot_dir(path, axis_key):
     """Return the output directory for plots on a given axis."""
-    if axis_key == "f_melt":
-        return os.path.join(path, "plots")
-    return os.path.join(path, "plots", axis_key)
+    subdir = AXIS_DEFINITIONS.get(axis_key, {}).get("plot_subdir", axis_key)
+    return os.path.join(path, "plots", subdir) if subdir else os.path.join(path, "plots")
 
 
 def save_figure(
@@ -321,106 +328,6 @@ def load_comparison_results(carbon_dir: Path, sulfur_dir: Path):
         raise ValueError(f"No data found in Sulfur results: {sulfur_dir}")
 
     return df_carbon, df_sulfur
-
-
-def ensure_reduced_phase_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """Attach zero for metal columns in the partial melt situation."""
-    output = df.copy()
-    for column in GAS_COLUMNS + METAL_COLUMNS + ["Moles_metal"]:
-        if column not in output.columns:
-            output[column] = 0.0
-    return output
-
-
-def add_partial_melt_gce_marker_label(ax, label: str = PARTIAL_MELT_GCE_LABEL) -> None:
-    """Annotate the left-side GCE marker label on a partial-melt axis."""
-    ax.annotate(
-        label,
-        xy=(PARTIAL_MELT_GCE_XPOS, 0.0),
-        xycoords=ax.get_xaxis_transform(),
-        xytext=(0, -16),
-        textcoords="offset points",
-        ha="center",
-        va="top",
-        clip_on=False,
-    )
-
-
-def apply_partial_melt_percent_axis(ax) -> None:
-    """Set the standard 0-100% partial-melt x-axis framing."""
-    ax.set_xlim(*PARTIAL_MELT_XLIM)
-    ax.set_xticks(PARTIAL_MELT_PERCENT_TICKS.tolist())
-    ax.minorticks_off()
-
-
-def apply_partial_melt_axis(ax, label: str = PARTIAL_MELT_GCE_LABEL) -> None:
-    """Apply standard partial-melt framing and the left-side GCE label."""
-    apply_partial_melt_percent_axis(ax)
-    add_partial_melt_gce_marker_label(ax, label=label)
-
-
-def get_partial_melt_plot_context(path, axis_key):
-    """Return the saved GCE row used for partial-melt plots."""
-    if axis_key != "f_melt":
-        return None
-    source_path = Path(path) / GCE_FILENAME
-    if not source_path.exists():
-        return None
-    source_df = pd.read_csv(source_path)
-    if source_df.empty:
-        return None
-    return source_df.iloc[0]
-
-
-def plot_partial_melt_markers(
-    ax,
-    *,
-    color,
-    gce_y_axis=None,
-    partial_melt_x_axis=None,
-    partial_melt_y_axis=None,
-    left_markersize=8,
-    curve_markersize=6,
-    show_first_partial_melt_marker=False,
-) -> None:
-    """Draw the left GCE marker and optionally the first partial-melt point marker."""
-    if gce_y_axis is not None and np.isfinite(gce_y_axis):
-        ax.plot(
-            [PARTIAL_MELT_GCE_XPOS],
-            [float(gce_y_axis)],
-            marker="o",
-            linestyle="None",
-            color=color,
-            markersize=left_markersize,
-        )
-
-    if (
-        show_first_partial_melt_marker
-        and partial_melt_x_axis is not None
-        and partial_melt_y_axis is not None
-        and np.isfinite(partial_melt_x_axis)
-        and np.isfinite(partial_melt_y_axis)
-    ):
-        ax.plot(
-            [partial_melt_x_axis],
-            [float(partial_melt_y_axis)],
-            marker="o",
-            linestyle="None",
-            color=color,
-            markersize=curve_markersize,
-        )
-
-
-def first_partial_melt_point(x_vals, y_vals):
-    """Return the first valid plotted point after the left GCE marker."""
-    x_arr = np.asarray(x_vals, dtype=float)
-    y_arr = np.asarray(y_vals, dtype=float)
-    valid = np.isfinite(x_arr) & np.isfinite(y_arr)
-    if not np.any(valid):
-        return None, None
-    valid_indices = np.flatnonzero(valid)
-    idx = int(valid_indices[np.argmin(x_arr[valid_indices])])
-    return float(x_arr[idx]), float(y_arr[idx])
 
 
 def make_panel_title(axis_key, value, base_title: str = ""):
@@ -534,7 +441,7 @@ def add_dual_x_axis(ax, bottom_vals, top_vals, top_label=None, max_ticks=12):
     ax.set_xlim(finite_bottom.min(), finite_bottom.max())
     unique_bottom = np.unique(finite_bottom)
     if unique_bottom.size > 1 and finite_bottom.min() >= -1.0e-9 and finite_bottom.max() <= 100.0 + 1.0e-9:
-        tick_positions = PARTIAL_MELT_PERCENT_TICKS.copy()
+        tick_positions = PERCENT_TICKS.copy()
         tick_positions = tick_positions[
             (tick_positions >= finite_bottom.min() - 1.0e-9)
             & (tick_positions <= finite_bottom.max() + 1.0e-9)
@@ -614,33 +521,6 @@ def sort_by_mean_and_get_colors(fractions, labels, cmap_name="turbo", mask_nonpo
     return sorted_indices, sorted_labels, colors
 
 
-def sort_by_gce_colors(pre_values, columns, labels, cmap_name="turbo"):
-    """Sort species by GCE magnitude and assign colormap colors."""
-    scores = np.empty(len(columns), dtype=float)
-    for index, column in enumerate(columns):
-        value = pre_values.get(column, np.nan)
-        try:
-            float_value = float(value)
-        except (TypeError, ValueError):
-            float_value = np.nan
-        scores[index] = float_value if np.isfinite(float_value) and float_value > 0.0 else -np.inf
-    if not np.any(scores > 0.0):
-        return None
-    sorted_indices = np.argsort(-scores, kind="stable")
-    sorted_labels = [labels[index] for index in sorted_indices]
-    colors = turbo_colors(len(sorted_indices), cmap_name=cmap_name)
-    return sorted_indices, sorted_labels, colors
-
-
-def sort_multiseries_gce_or_mean(fractions, labels, columns, pre_values, *, mask_nonpositive=True):
-    """Prefer GCE ranking when available, else fall back to mean along the series."""
-    if pre_values is not None:
-        gce_sort = sort_by_gce_colors(pre_values, columns, labels)
-        if gce_sort is not None:
-            return gce_sort
-    return sort_by_mean_and_get_colors(fractions, labels, mask_nonpositive=mask_nonpositive)
-
-
 # ---------------------------------------------------------------------------
 # Figure Layout / Saving Helpers
 # ---------------------------------------------------------------------------
@@ -691,10 +571,9 @@ def plot_panels_or_single(df, axis_key, draw_fn, title_fn, path, basename, panel
 
 def save_axis_figure(fig, path, axis_key, basename):
     """Tighten layout and save a figure under plots/<axis_key>/<basename>_<axis_key>.png."""
-    if axis_key == "f_melt":
-        # Reserve extra bottom margin so the shared pre-melt annotation does not
-        # crowd out the primary computed-solid x-axis label.
-        fig.tight_layout(rect=(0.0, 0.06, 1.0, 1.0))
+    layout_rect = AXIS_DEFINITIONS.get(axis_key, {}).get("layout_rect")
+    if layout_rect is not None:
+        fig.tight_layout(rect=layout_rect)
     else:
         fig.tight_layout()
     save_figure(fig, directory=axis_plot_dir(path, axis_key), filename=f"{basename}_{axis_key}.png", dpi=plt.rcParams.get("savefig.dpi", 150))

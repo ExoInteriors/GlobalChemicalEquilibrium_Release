@@ -63,53 +63,6 @@ def get_matm_mplanet_series(df):
     return np.where(np.isfinite(ratio), ratio, 0.0)
 
 
-def get_f_solid_series(df):
-    """Return the actual silicate solid fraction in percent for plotting."""
-    if df is None or df.empty:
-        return np.array([])
-    if "M_frozen_solid" in df.columns and "Moles_silicate" in df.columns:
-        from .plotting_helpers import load_atomic_weights, mass_arrays
-
-        atomic_weights = load_atomic_weights()
-        _, _, _, _, grams_silicate, _, _ = mass_arrays(df, atomic_weights)
-        grams_solid = np.nan_to_num(
-            df["M_frozen_solid"].to_numpy(dtype=float),
-            nan=0.0,
-            posinf=0.0,
-            neginf=0.0,
-        )
-        if "M_silicate_ref" in df.columns:
-            reference_mass = pd.to_numeric(df["M_silicate_ref"], errors="coerce").to_numpy(dtype=float)
-            with np.errstate(divide="ignore", invalid="ignore"):
-                f_solid = np.where(reference_mass > 0, grams_solid / reference_mass, 0.0)
-            return np.where(np.isfinite(f_solid), 100.0 * f_solid, np.nan)
-
-        total_silicate = grams_solid + grams_silicate
-        reference_mass = np.nan
-        if "f_melt" in df.columns:
-            f_melt = pd.to_numeric(df["f_melt"], errors="coerce").to_numpy(dtype=float)
-            finite_mask = np.isfinite(f_melt) & np.isfinite(total_silicate)
-            if np.any(finite_mask):
-                reference_mass = total_silicate[finite_mask][np.argmax(f_melt[finite_mask])]
-        if not np.isfinite(reference_mass) or reference_mass <= 0.0:
-            finite_total = total_silicate[np.isfinite(total_silicate) & (total_silicate > 0)]
-            if finite_total.size > 0:
-                reference_mass = np.max(finite_total)
-
-        with np.errstate(divide="ignore", invalid="ignore"):
-            f_solid = np.where(reference_mass > 0, grams_solid / reference_mass, 0.0)
-        return np.where(np.isfinite(f_solid), 100.0 * f_solid, np.nan)
-
-    if "f_melt" not in df.columns:
-        return np.zeros(len(df))
-    f_melt = df["f_melt"].to_numpy(dtype=float)
-    with np.errstate(invalid="ignore"):
-        f_solid = 1.0 - f_melt
-    return np.where(np.isfinite(f_solid), 100.0 * f_solid, np.nan)
-
-
-
-
 def prepare_atmosphere_partial_pressures(subset, columns, axis_key):
     """Return sorted x values and species partial pressures for atmosphere plots."""
     if subset is None or subset.empty:
@@ -344,79 +297,6 @@ def _atomic_weight_for_element_column(mu: dict, col: str) -> float:
     if aw is None:
         raise ValueError(f"No atomic weight found for element '{element}' in Molecular_Weight.dat")
     return float(aw)
-
-
-def element_gce_mass_scores(gce_row, element_cols):
-    """Per-element mass at the saved GCE state (moles × atomic weight) for ranking partial-melt plots."""
-    if gce_row is None:
-        return {}
-    from .plotting_helpers import load_atomic_weights
-
-    mu = load_atomic_weights()
-    out = {}
-    for col in element_cols:
-        aw = _atomic_weight_for_element_column(mu, col)
-        n = float(pd.to_numeric(gce_row.get(col, np.nan), errors="coerce"))
-        out[col] = n * aw if np.isfinite(n) and n > 0.0 else 0.0
-    return out
-
-
-def gce_element_weight_fraction_scores(gce_row, element_cols):
-    """Element weight fractions at GCE; matches the y-axis of ``compute_element_weight_fractions`` (per-row normalization)."""
-    masses = element_gce_mass_scores(gce_row, element_cols)
-    if not masses or not element_cols:
-        return {}
-    total = float(sum(masses.get(col, 0.0) for col in element_cols))
-    if total <= 0.0:
-        return {col: 0.0 for col in element_cols}
-    return {col: float(masses.get(col, 0.0)) / total for col in element_cols}
-
-
-def gce_phase_mole_fraction_scores(gce_row):
-    """Bulk phase mole fractions at GCE; keys ``metal``, ``silicate``, ``atm`` (``compute_phase_mole_fractions`` y-axis)."""
-    if gce_row is None:
-        return {}
-    row = pd.Series(gce_row) if not isinstance(gce_row, pd.Series) else gce_row
-    m_atm = float(np.nan_to_num(row.get("Moles_atm", 0.0), nan=0.0, posinf=0.0, neginf=0.0))
-    m_sil = float(np.nan_to_num(row.get("Moles_silicate", 0.0), nan=0.0, posinf=0.0, neginf=0.0))
-    m_met = float(np.nan_to_num(row.get("Moles_metal", 0.0), nan=0.0, posinf=0.0, neginf=0.0))
-    tot = m_atm + m_sil + m_met
-    if tot <= 0.0:
-        return {}
-    return {"atm": m_atm / tot, "silicate": m_sil / tot, "metal": m_met / tot}
-
-
-def silicate_species_gce_masses(gce_row, columns):
-    """Absolute silicate species mass in the melt at the saved GCE state; ``*_solid_frac`` columns are 0."""
-    if gce_row is None or not columns:
-        return {}
-    from .plotting_helpers import load_atomic_weights
-
-    mu = load_atomic_weights()
-    moles_melt = float(
-        np.nan_to_num(gce_row.get("Moles_silicate", 0.0), nan=0.0, posinf=0.0, neginf=0.0)
-    )
-    out = {}
-    for col in columns:
-        if col.endswith("_solid_frac"):
-            out[col] = 0.0
-            continue
-        frac = float(np.nan_to_num(gce_row.get(col, np.nan), nan=0.0))
-        out[col] = moles_melt * frac * mu.get(col, 0.0)
-    return out
-
-
-def gce_atmosphere_partial_pressure_scores(gce_row, columns):
-    """Per-gas partial pressures (bar) at GCE: mole fraction × Pstd; matches ``prepare_atmosphere_partial_pressures``."""
-    if gce_row is None or not columns:
-        return {}
-    row = pd.Series(gce_row) if not isinstance(gce_row, pd.Series) else gce_row
-    p_total = float(np.nan_to_num(row.get("Pstd", 0.0), nan=0.0, posinf=0.0, neginf=0.0))
-    out = {}
-    for col in columns:
-        x = float(np.nan_to_num(row.get(col, 0.0), nan=0.0, posinf=0.0, neginf=0.0))
-        out[col] = x * p_total
-    return out
 
 
 def compute_element_weight_fractions(df, element_cols, axis_key, *, sort_by_mean: bool = True):

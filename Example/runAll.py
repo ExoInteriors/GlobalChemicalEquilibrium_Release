@@ -8,8 +8,8 @@ to need when reading the run pipeline:
 3. which axes should be plotted
 4. how all generated case folders are run in parallel
 
-It is used by both the standard equilibrium pipeline and the partial-melt
-pipeline so those entrypoints can stay focused on the science workflow itself.
+It is used by the standard equilibrium pipeline so that entrypoint can stay
+focused on the science workflow itself.
 """
 
 from __future__ import annotations

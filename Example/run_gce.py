@@ -17,7 +17,7 @@ from Example.gce_organizer import GCEOrganizer, GCEParams
 def run_gce(
     run_name=None,
     params=None,
-    version="Sulfur_Version",
+    version="Sulfur_Nitrogen_Version",
     just_plots=False,
     plot_results_dir=None,
     axis_list=None,

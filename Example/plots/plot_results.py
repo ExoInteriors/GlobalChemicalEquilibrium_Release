@@ -11,10 +11,8 @@ import pandas as pd
 
 from .helpers.science_postprocessing import compute_and_filter
 from .helpers.science_postprocessing import get_delta_iw_series
-from .helpers.plot_constants import GCE_FILENAME
-from .helpers.plotting_helpers import axis_dataframe, axis_panel_subsets, read_results
-from .plot_mol_ratios import plot_co_ratio, plot_element_fractions, plot_phase_mole_fractions
-from .partial_melt.partial_v_axis import plot_atm_metal_mass_fraction
+from .helpers.plotting_helpers import axis_dataframe, read_results
+from .plot_mol_ratios import plot_atm_metal_mass_fraction, plot_co_ratio, plot_element_fractions, plot_phase_mole_fractions
 # Sulfur-specific plots are intentionally disabled in the default plotting
 # coordinator to keep the public workflow focused on the standard plot suite.
 # from .sulfur_plots import (
@@ -23,14 +21,11 @@ from .partial_melt.partial_v_axis import plot_atm_metal_mass_fraction
 #     plot_sulfur_phase_fractions_vs_fO2,
 #     plot_sulfur_phase_mass_fractions_stacked,
 # )
-from .partial_melt import relative_inventory as partial_melt_relative_inventory_plots
-from .partial_melt import species_phase_fraction as partial_melt_species_phase_fraction_plots
-from .partial_melt import partial_v_axis
 from . import species_phase_fraction_plots
 # from .variable_mass_phase_lines import run_variable_mass_phase_lines
 
 
-def _merge_delta_columns_from_summary(df, path):
+def merge_delta_columns_from_summary(df, path):
     """Attach delta-perturbation columns from the summary file when available."""
     # If delta perturbation columns are missing, try to pull them from the summary file.
     # get_Results.py now filters both min.dat and the summary by the same success mask,
@@ -154,56 +149,8 @@ def _plot_gce_results(df, path, version="Sulfur_Version", axis_list=None):
     gc.collect()
 
 
-def _plot_partial_melt_results(df, path, axis_list=None):
-    """Partial-melt plotting"""
-    if axis_list is None:
-        axis_list = []
-    gce_path = os.path.join(path, GCE_FILENAME)
-    gce_df = pd.read_csv(gce_path) if os.path.exists(gce_path) else pd.DataFrame()
-
-    os.makedirs(os.path.join(path, 'plots'), exist_ok=True)
-
-    partial_v_axis.plot_pstd_vs_actual_solid(df, path)
-    partial_v_axis.plot_mantle_fo2_proxy_vs_actual_solid(df, path)
-    partial_v_axis.plot_mantle_delta_iw_silicate_vs_active_melt(df, path)
-    partial_v_axis.plot_fo2_vs_active_melt(df, path)
-
-    for axis_key in axis_list:
-        df_axis = axis_dataframe(df, axis_key)
-        panels = axis_panel_subsets(axis_key, df_axis)
-        plot_phase_mole_fractions(df_axis, path, axis_key)
-        plot_element_fractions(df_axis, path, axis_key)
-        plot_co_ratio(df_axis, path, axis_key, with_markers=False)
-        plot_atm_metal_mass_fraction(df_axis, path, axis_key, with_markers=False)
-        partial_melt_species_phase_fraction_plots.plot_species_molar_fractions_by_axis(df_axis, path, axis_keys_list=[axis_key])
-        partial_melt_relative_inventory_plots.plot_relative_inventory_by_axis(
-            panels if panels else df_axis,
-            axis_key,
-            path,
-            is_multi_panel=bool(panels),
-        )
-        if axis_key == "f_melt":
-            partial_v_axis.plot_silicate_volatile_refractory(df_axis, gce_df, path)
-        del df_axis
-        gc.collect()
-
-    if (("HHe" in axis_list) or ("Water" in axis_list)) and ("Matm_Mplanet" not in axis_list):
-        partial_melt_species_phase_fraction_plots.plot_species_molar_fractions_by_axis(
-            df, path, axis_keys_list=["Matm_Mplanet"]
-        )
-        partial_melt_relative_inventory_plots.plot_relative_inventory_by_axis(
-            df,
-            "Matm_Mplanet",
-            path,
-            is_multi_panel=False,
-        )
-        gc.collect()
-
-
-def plot_results(path, version="Sulfur_Version", axis_list=None, partial_melt=False):
-    """Compute summary columns once and generate all plots for the given dataset.
-    Partial-melt plotting is done if partial_melt is True, otherwise GCE plotting is done.
-    """
+def plot_results(path, version="Sulfur_Version", axis_list=None):
+    """Compute summary columns once and generate all plots for the given dataset."""
     if axis_list is None:
         axis_list = []
 
@@ -212,8 +159,5 @@ def plot_results(path, version="Sulfur_Version", axis_list=None, partial_melt=Fa
         print(f"results file not found: {os.path.join(path, 'results.dat')}")
         return
 
-    df = _merge_delta_columns_from_summary(df, path)
-    if partial_melt:
-        _plot_partial_melt_results(df, path, axis_list=axis_list)
-    else:
-        _plot_gce_results(df, path, version=version, axis_list=axis_list)
+    df = merge_delta_columns_from_summary(df, path)
+    _plot_gce_results(df, path, version=version, axis_list=axis_list)

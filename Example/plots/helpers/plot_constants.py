@@ -8,16 +8,10 @@ PLOT_CHI2_MAX = 1e-3
 RESULTS_DAT_FILENAME = "results.dat"
 SUMMARY_CHEM_INPUT_FILENAME = "summary_chem_input_GEC.csv"
 PARAMETERS_ALL_FILENAME = "parametersAll.dat"
-PARTIAL_MELT_REFERENCE_FILENAME = "partial_melt_reference.csv"
-PARTIAL_MELT_STEP_SNAPSHOT_FILENAME = "partial_melt_step_snapshot.csv"
-GCE_FILENAME = "gce_for_partial_melt_data.csv"
 MIN_DAT_FILENAME = "min.dat"
 CHI_DAT_FILENAME = "chi.dat"
 
-PARTIAL_MELT_PERCENT_TICKS = np.asarray([0.0, 25.0, 50.0, 75.0, 100.0], dtype=float)
-PARTIAL_MELT_GCE_XPOS = -5.0
-PARTIAL_MELT_XLIM = (-10.0, 100.0)
-PARTIAL_MELT_GCE_LABEL = "Full-melt GCE"
+PERCENT_TICKS = np.asarray([0.0, 25.0, 50.0, 75.0, 100.0], dtype=float)
 
 # ---------------------------------------------------------------------------
 # Species Label Formatting
@@ -111,8 +105,6 @@ SILICATE_COLUMNS = [
     "N2_silicate",
 ]
 
-SOLID_FRACTION_COLUMNS = [f"{species}_solid_frac" for species in SILICATE_COLUMNS]
-
 METAL_COLUMNS = [
     "Fe_metal",
     "Si_metal",
@@ -120,73 +112,6 @@ METAL_COLUMNS = [
     "O_metal",
     "H_metal",
     "S_metal",
-]
-
-PARTIAL_MELT_VARIABLE_COLUMNS_WITH_REFRACTORY = (
-    *SILICATE_COLUMNS,
-    *GAS_COLUMNS,
-    "Moles_atm",
-    "Moles_silicate",
-)
-
-PARTIAL_MELT_VARIABLE_COLUMNS_NO_REFRACTORY = (
-    *SILICATE_COLUMNS,
-    *NONREFRACTORY_GAS_COLUMNS,
-    "Moles_atm",
-    "Moles_silicate",
-)
-
-# Standard plotting-friendly results.dat schema for partial-melt workflows.
-PARTIAL_MELT_RESULTS_COLUMNS = [
-    "#index",
-    "Planetmass",
-    "T_AMOI",
-    "T_SME",
-    "Pstd",
-    "P_SME",
-    "CO_ratio",
-    "fWater",
-    "HHe_ratio",
-    "MgSi_ratio",
-    "FeSi_ratio",
-    "itarSH_ratio",
-    "deltaT",
-    "f_melt",
-    "volatile_retention_in_solid",
-    "M_frozen_core",
-    "M_frozen_solid",
-    "nSi",
-    "nMg",
-    "nO",
-    "nFe",
-    "nH",
-    "nNa",
-    "nC",
-    "nS",
-    "nN",
-    *SILICATE_COLUMNS,
-    *GAS_COLUMNS,
-    *METAL_COLUMNS,
-    "Moles_atm",
-    "Moles_silicate",
-    "Moles_metal",
-    "chi^2",
-    "bulkCO",
-    "bulkOSi",
-    "bulkOH",
-    "Matm",
-    "upperCO",
-    "FeSi_bulk",
-    "MgSi_bulk",
-    *[f"{column}_massfrac" for column in METAL_COLUMNS],
-    "MgSiO3_silicate_massfrac",
-    "MgO_silicate_massfrac",
-    "SiO2_silicate_massfrac",
-    "FeO_silicate_massfrac",
-    "FeSiO3_silicate_massfrac",
-    "H2_silicate_massfrac",
-    "H2_gas_massfrac",
-    *SOLID_FRACTION_COLUMNS,
 ]
 
 # Clean species labels for sulfur-containing species (LaTeX formatted)
@@ -431,10 +356,3 @@ VOLATILE_SILICATE_COLUMNS = {
     "CO2_silicate",
     "N2_silicate",
 }
-
-NONVOLATILE_SOLID_FRACTION_COLUMNS = [
-    f"{species}_solid_frac" for species in SILICATE_COLUMNS if species not in VOLATILE_SILICATE_COLUMNS
-]
-NONVOLATILE_SOLID_LINE_ORDER = [
-    f"{species}_solid_frac" for species in SILICATE_LINE_ORDER if species not in VOLATILE_SILICATE_COLUMNS
-]

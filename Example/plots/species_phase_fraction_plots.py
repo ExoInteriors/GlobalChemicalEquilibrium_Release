@@ -1,5 +1,4 @@
-"""Full-equilibrium plotting for atmosphere, silicate, metal, and phase figures. 
-This is where main plots for partial melt are generated"""
+"""Full-equilibrium plotting for atmosphere, silicate, metal, and phase figures."""
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -21,7 +20,7 @@ from Example.plots.helpers.plotting_helpers import add_dual_x_axis, axis_label, 
 plt.rcParams.update(PLOT_RCPARAMS)
 
 def plot_species_molar_fractions_by_axis(df, path, axis_keys_list):
-    """Generate the full-equilibrium plots for partial melt."""
+    """Generate the full-equilibrium plots."""
     if df is None or df.empty:
         return
 
